@@ -16,7 +16,8 @@
     "migrate": "tsx src/cli/migrate.ts",
     "seed": "tsx src/cli/seed.ts",
     "generate": "tsx src/cli/generate.ts",
-    "score": "tsx src/cli/score.ts"
+    "score": "tsx src/cli/score.ts",
+    "bench": "tsx src/cli/bench.ts"
   },
   "dependencies": {
     "bullmq": "^6.9.3",
