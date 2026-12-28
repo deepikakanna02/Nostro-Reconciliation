@@ -4,6 +4,7 @@ import { config } from '../config.js';
 export type QueueName = 'ingest' | 'reconcile';
 export interface IngestJob { fileId: string }
 export interface ReconcileJob { accountId: number }
+export interface DeadJob { queue: QueueName; payload: object; error: string; failedAt: string }
 
 const url = new URL(config.REDIS_URL);
 export const queueConnection: ConnectionOptions = {

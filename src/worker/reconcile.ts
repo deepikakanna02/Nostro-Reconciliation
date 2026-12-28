@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { classify, duplicateKey, feeBreaks, matchItems, type Break, type Item, type Match } from '../domain/matching.js';
 import { audit } from '../lib/audit.js';
+import { statsChanged } from '../lib/cache.js';
 import { withTx } from '../lib/db.js';
 import { rowsProcessed } from '../lib/metrics.js';
 
@@ -30,7 +31,7 @@ export interface ReconcileResult { ledger: number; statement: number; matches: n
 /** Matches everything still open on one account. Safe to repeat: finished items are not read again. */
 export async function reconcileAccount(accountId: number): Promise<ReconcileResult> {
   const started = performance.now();
-  return withTx(async (db) => {
+  const result = await withTx(async (db) => {
     const cover = await lockAccount(db, accountId);
     const ledgerCover = cover.find((c) => c.kind === 'ledger');
     const statementCover = cover.find((c) => c.kind === 'statement');
@@ -65,6 +66,8 @@ export async function reconcileAccount(accountId: number): Promise<ReconcileResu
     rowsProcessed.inc({ stage: 'reconcile' }, ledger.length + statement.length);
     return { ledger: ledger.length, statement: statement.length, matches: matches.length, breaks: breaks.length };
   });
+  if (result.matches > 0 || result.breaks > 0) await statsChanged();
+  return result;
 }
 
 /** Lines matched by earlier runs, so a copy that arrives days later is still seen as a duplicate. */
@@ -127,6 +130,11 @@ async function saveBreaks(db: PoolClient, accountId: number, breaks: Break[], hi
     `UPDATE breaks SET state = 'CLOSED', closed_at = now(), close_reason = 'MATCHED_LATE'
      WHERE account_id = $1 AND state <> 'CLOSED' AND type <> 'UNRECORDED_FEE' AND NOT dedupe_key = ANY($2) RETURNING id`,
     [accountId, rows.map((r) => r.key)],
+  );
+  // A fix proposed for the old facts must not be approved against the new ones.
+  await db.query(
+    `UPDATE fixes SET state = 'VOID', reason = 'The break changed before a decision'
+     WHERE state = 'PROPOSED' AND break_id = ANY($1)`, [[...changed.filter((c) => c.reopened), ...resolved].map((r) => r.id)],
   );
   await db.query(
     `INSERT INTO audit_log (action, entity, entity_id, details)
