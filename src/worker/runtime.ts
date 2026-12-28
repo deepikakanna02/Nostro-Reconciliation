@@ -1,9 +1,11 @@
 import { Worker, type Job } from 'bullmq';
+import { config } from '../config.js';
 import { logger } from '../lib/logger.js';
 import { jobDuration } from '../lib/metrics.js';
 import { relayOutbox } from '../lib/outbox.js';
-import { queueConnection, type IngestJob } from '../lib/queues.js';
+import { queueConnection, type IngestJob, type ReconcileJob } from '../lib/queues.js';
 import { ingestFile } from './ingest.js';
+import { reconcileAccount } from './reconcile.js';
 
 function timed<T>(queue: string, run: (job: Job<T>) => Promise<object>) {
   return async (job: Job<T>) => {
@@ -26,6 +28,9 @@ export function startWorker(): Runtime {
   const workers = [
     new Worker<IngestJob>('ingest', timed('ingest', async (job) => ({ file: job.data.fileId, rows: await ingestFile(job.data.fileId) })), {
       connection: queueConnection, concurrency: 1,
+    }),
+    new Worker<ReconcileJob>('reconcile', timed('reconcile', async (job) => ({ account: job.data.accountId, ...(await reconcileAccount(job.data.accountId)) })), {
+      connection: queueConnection, concurrency: config.RECONCILE_CONCURRENCY,
     }),
   ];
   for (const w of workers) {

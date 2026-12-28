@@ -43,6 +43,7 @@ export async function ingestFile(fileId: string): Promise<number> {
       );
 
       const touched = new Set<number>();
+      let first = '9999-12-31';
       let through = '';
       let count = 0;
       const toCopy = new Transform({
@@ -62,6 +63,7 @@ export async function ingestFile(fileId: string): Promise<number> {
           if (amount === 0) return fail('amount is zero');
           touched.add(account.id);
           if (date > through) through = date;
+          if (date < first) first = date;
           cb(null, `${account.id}\t${date}\t${escapeCopy(row.reference!)}\t${amount}\t${fileId}\n`);
         },
       });
@@ -83,9 +85,10 @@ export async function ingestFile(fileId: string): Promise<number> {
 
       const ids = [...touched].sort((a, b) => a - b); // a fixed order, so two files can't deadlock here
       await db.query(
-        `INSERT INTO coverage (account_id, kind, through_date) SELECT unnest($1::bigint[]), $2, $3
-         ON CONFLICT (account_id, kind) DO UPDATE SET through_date = greatest(coverage.through_date, excluded.through_date)`,
-        [ids, file.kind, through],
+        `INSERT INTO coverage (account_id, kind, through_date, open_since) SELECT unnest($1::bigint[]), $2, $3, $4
+         ON CONFLICT (account_id, kind) DO UPDATE SET through_date = greatest(coverage.through_date, excluded.through_date),
+                                                      open_since = least(coverage.open_since, excluded.open_since)`,
+        [ids, file.kind, through, first],
       );
       await db.query("UPDATE files SET status = 'PARSED', row_count = $2, parsed_at = now() WHERE id = $1", [fileId, count]);
       await audit(db, { actorId: null, action: 'FILE_PARSED', entity: 'file', entityId: fileId, details: { rows: count, accounts: ids.length } });

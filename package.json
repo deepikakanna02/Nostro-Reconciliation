@@ -14,7 +14,9 @@
     "dev:api": "tsx watch src/api/main.ts",
     "dev:worker": "tsx watch src/worker/main.ts",
     "migrate": "tsx src/cli/migrate.ts",
-    "seed": "tsx src/cli/seed.ts"
+    "seed": "tsx src/cli/seed.ts",
+    "generate": "tsx src/cli/generate.ts",
+    "score": "tsx src/cli/score.ts"
   },
   "dependencies": {
     "bullmq": "^6.9.3",

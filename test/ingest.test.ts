@@ -34,7 +34,8 @@ describe('upload to parsed rows', () => {
     await settled(all[0]!.body.id);
     await ingestFile(all[0]!.body.id); // the job delivered twice
     expect(await count("ledger_entries WHERE reference = 'DUP-1'")).toBe(1);
-    await upload(u.analyst, 'statement', rows).expect(409);
+    // On a day with no breaks, the statement can have exactly the same content as the ledger.
+    await upload(u.analyst, 'statement', rows).expect(202);
   });
 
   it.each([

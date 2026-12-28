@@ -24,7 +24,7 @@ fileRoutes.post('/files', requireRole('analyst', 'admin'), async (req, res) => {
     // The unique hash decides the winner when two identical uploads arrive together.
     const inserted = await db.query(
       `INSERT INTO files (kind, sha256, filename, size_bytes, uploaded_by) VALUES ($1,$2,$3,$4,$5)
-       ON CONFLICT (sha256) DO NOTHING RETURNING ${COLUMNS}`,
+       ON CONFLICT (kind, sha256) DO NOTHING RETURNING ${COLUMNS}`,
       [q.kind, sha256, q.filename, size, req.user!.id],
     );
     if (inserted.rows[0]) {
@@ -33,12 +33,9 @@ fileRoutes.post('/files', requireRole('analyst', 'admin'), async (req, res) => {
       await audit(db, { actorId: req.user!.id, action: 'FILE_UPLOADED', entity: 'file', entityId: id, details: { kind: q.kind, sha256 } });
       return { file: inserted.rows[0], created: true };
     }
-    const existing = await db.query(`SELECT ${COLUMNS} FROM files WHERE sha256 = $1`, [sha256]);
+    const existing = await db.query(`SELECT ${COLUMNS} FROM files WHERE kind = $1 AND sha256 = $2`, [q.kind, sha256]);
     return { file: existing.rows[0], created: false };
   });
-  if (file.kind !== q.kind) {
-    throw new AppError(409, 'KIND_MISMATCH', `This file was already uploaded as a ${file.kind}`);
-  }
   res.status(created ? 202 : 200).json({ ...file, duplicate: !created });
 });
 
