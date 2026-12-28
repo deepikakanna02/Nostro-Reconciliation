@@ -1,0 +1,51 @@
+import { Worker, type Job } from 'bullmq';
+import { logger } from '../lib/logger.js';
+import { jobDuration } from '../lib/metrics.js';
+import { relayOutbox } from '../lib/outbox.js';
+import { queueConnection, type IngestJob } from '../lib/queues.js';
+import { ingestFile } from './ingest.js';
+
+function timed<T>(queue: string, run: (job: Job<T>) => Promise<object>) {
+  return async (job: Job<T>) => {
+    const end = jobDuration.startTimer({ queue });
+    try {
+      const result = await run(job);
+      const seconds = end({ result: 'ok' });
+      logger.info({ queue, job: job.id, ms: Math.round(seconds * 1000), ...result }, 'job done');
+      return result;
+    } catch (err) {
+      end({ result: 'error' });
+      throw err;
+    }
+  };
+}
+
+export interface Runtime { stop(): Promise<void> }
+
+export function startWorker(): Runtime {
+  const workers = [
+    new Worker<IngestJob>('ingest', timed('ingest', async (job) => ({ file: job.data.fileId, rows: await ingestFile(job.data.fileId) })), {
+      connection: queueConnection, concurrency: 1,
+    }),
+  ];
+  for (const w of workers) {
+    w.on('error', (err) => logger.warn({ err: err.message }, 'queue connection problem'));
+    w.on('failed', (job, err) => logger.error({ queue: w.name, job: job?.id, attempt: job?.attemptsMade, err }, 'job failed'));
+  }
+
+  let running = true;
+  const relay = (async () => {
+    while (running) {
+      const sent = await relayOutbox().catch((err: Error) => { logger.warn({ err: err.message }, 'outbox relay failed'); return 0; });
+      if (sent === 0) await new Promise((r) => setTimeout(r, 200));
+    }
+  })();
+
+  return {
+    async stop() {
+      running = false;
+      await relay;
+      await Promise.all(workers.map((w) => w.close())); // waits for running jobs
+    },
+  };
+}
