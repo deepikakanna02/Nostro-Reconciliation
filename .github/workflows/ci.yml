@@ -41,3 +41,11 @@ jobs:
       - run: npm ci
       - run: docker build -t nostro-reconciliation:local .
       - run: ./scripts/smoke.sh
+
+  deploy-template:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: pipx run cfn-lint deploy/aws.yml --regions ap-south-1 us-east-1
+      - run: shellcheck deploy/*.sh scripts/*.sh
