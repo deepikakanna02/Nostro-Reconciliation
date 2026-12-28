@@ -1,4 +1,4 @@
-import { collectDefaultMetrics, Counter, Histogram, Registry } from 'prom-client';
+import { collectDefaultMetrics, Counter, Gauge, Histogram, Registry } from 'prom-client';
 
 export const registry = new Registry();
 collectDefaultMetrics({ register: registry });
@@ -14,3 +14,14 @@ export const jobDuration = new Histogram({
 export const rowsProcessed = new Counter({
   name: 'rows_processed_total', help: 'Rows ingested or reconciled', labelNames: ['stage'] as const, registers: [registry],
 });
+export const cacheReads = new Counter({
+  name: 'stats_cache_reads_total', help: 'Stats cache lookups', labelNames: ['result'] as const, registers: [registry],
+});
+export const alertsRaised = new Counter({
+  name: 'alerts_raised_total', help: 'Alerts raised', labelNames: ['kind'] as const, registers: [registry],
+});
+export const deadJobs = new Counter({
+  name: 'dead_letter_jobs_total', help: 'Jobs that used up their retries', labelNames: ['queue'] as const, registers: [registry],
+});
+export const openBreaks = new Gauge({ name: 'open_breaks', help: 'Breaks not closed', registers: [registry] });
+export const overdueBreaks = new Gauge({ name: 'overdue_breaks', help: 'Breaks past their deadline', registers: [registry] });

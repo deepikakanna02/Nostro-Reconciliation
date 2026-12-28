@@ -1,10 +1,12 @@
 import { Worker, type Job } from 'bullmq';
 import { config } from '../config.js';
 import { logger } from '../lib/logger.js';
-import { jobDuration } from '../lib/metrics.js';
+import { deadJobs, jobDuration } from '../lib/metrics.js';
 import { relayOutbox } from '../lib/outbox.js';
-import { queueConnection, type IngestJob, type ReconcileJob } from '../lib/queues.js';
+import { queue as openQueue, queueConnection, type DeadJob, type IngestJob, type QueueName, type ReconcileJob } from '../lib/queues.js';
 import { ingestFile } from './ingest.js';
+import { pool } from '../lib/db.js';
+import { runMaintenance } from './maintenance.js';
 import { reconcileAccount } from './reconcile.js';
 
 function timed<T>(queue: string, run: (job: Job<T>) => Promise<object>) {
@@ -22,6 +24,16 @@ function timed<T>(queue: string, run: (job: Job<T>) => Promise<object>) {
   };
 }
 
+/** Out of retries: park it where an admin can see it and send it back. */
+async function buryJob(queue: QueueName, job: Job, err: Error): Promise<void> {
+  const dead: DeadJob = { queue, payload: job.data as object, error: err.message, failedAt: new Date().toISOString() };
+  await openQueue('dead-letter').add('dead', dead, { jobId: `dead-${queue}-${job.id}` });
+  await pool.query("INSERT INTO alerts (kind, subject, message) VALUES ('JOB_FAILED', $1, $2) ON CONFLICT DO NOTHING", [
+    `${queue}/${job.id}`, `A ${queue} job failed ${job.attemptsMade} times: ${err.message}`.slice(0, 500),
+  ]);
+  deadJobs.inc({ queue });
+}
+
 export interface Runtime { stop(): Promise<void> }
 
 export function startWorker(): Runtime {
@@ -32,11 +44,20 @@ export function startWorker(): Runtime {
     new Worker<ReconcileJob>('reconcile', timed('reconcile', async (job) => ({ account: job.data.accountId, ...(await reconcileAccount(job.data.accountId)) })), {
       connection: queueConnection, concurrency: config.RECONCILE_CONCURRENCY,
     }),
+    new Worker('maintenance', timed('maintenance', runMaintenance), { connection: queueConnection }),
   ];
   for (const w of workers) {
     w.on('error', (err) => logger.warn({ err: err.message }, 'queue connection problem'));
-    w.on('failed', (job, err) => logger.error({ queue: w.name, job: job?.id, attempt: job?.attemptsMade, err }, 'job failed'));
+    w.on('failed', (job, err) => {
+      logger.error({ queue: w.name, job: job?.id, attempt: job?.attemptsMade, err }, 'job failed');
+      if (job && w.name !== 'maintenance' && job.attemptsMade >= (job.opts.attempts ?? 1)) {
+        void buryJob(w.name as QueueName, job, err).catch((e: Error) => logger.error({ err: e }, 'could not store the dead job'));
+      }
+    });
   }
+  // One schedule shared by all workers, however many there are.
+  void openQueue('maintenance').upsertJobScheduler('every-minute', { every: 60_000 }, { opts: { attempts: 1, removeOnComplete: 10, removeOnFail: 10 } })
+    .catch((err: Error) => logger.warn({ err: err.message }, 'could not schedule maintenance'));
 
   let running = true;
   const relay = (async () => {

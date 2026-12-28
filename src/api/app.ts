@@ -9,7 +9,10 @@ import { httpDuration, registry } from '../lib/metrics.js';
 import { requireAuth } from './auth.js';
 import { accountRoutes } from './routes-accounts.js';
 import { authRoutes } from './routes-auth.js';
+import { breakRoutes } from './routes-breaks.js';
 import { fileRoutes } from './routes-files.js';
+import { opsRoutes } from './routes-ops.js';
+import { rateLimit } from './rate-limit.js';
 
 function observe(req: Request, res: Response, next: NextFunction): void {
   const start = process.hrtime.bigint();
@@ -44,9 +47,11 @@ export function buildApp() {
   app.get('/metrics', async (_req, res) => { res.type(registry.contentType).send(await registry.metrics()); });
 
   app.use(express.json({ limit: '100kb' }));
+  app.post('/auth/login', rateLimit('login', config.LOGIN_LIMIT_PER_MINUTE, (req) => req.ip ?? 'unknown'));
   app.use(authRoutes);
   app.use(requireAuth);
-  app.use(accountRoutes, fileRoutes);
+  app.use(rateLimit('user', config.RATE_LIMIT_PER_MINUTE, (req) => String(req.user!.id)));
+  app.use(accountRoutes, fileRoutes, breakRoutes, opsRoutes);
 
   app.use((_req, _res, next) => next(new AppError(404, 'NOT_FOUND', 'No such route')));
   app.use((err: unknown, req: Request, res: Response, _next: NextFunction) => {

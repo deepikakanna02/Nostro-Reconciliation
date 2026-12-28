@@ -141,7 +141,8 @@ stateDiagram-v2
   OPEN --> FIX_PROPOSED: maker proposes
   FIX_PROPOSED --> OPEN: checker rejects
   FIX_PROPOSED --> APPROVED: a different person approves
-  APPROVED --> CLOSED: entries posted / match accepted
+  APPROVED --> CLOSED: entries posted / match accepted / payment arrives
+  APPROVED --> FIX_PROPOSED: bank answered the query
   OPEN --> CLOSED: late item arrives and matches
   FIX_PROPOSED --> CLOSED: late item arrives and matches
 ```
@@ -173,7 +174,7 @@ erDiagram
 | `coverage` | how far each side of an account is loaded | primary key (account, side) |
 | `matches`, `match_items` | what matched what, by which rule | **primary key (side, item)**: nothing matches twice |
 | `breaks` | type, state, difference, deadline | unique `dedupe_key`: reruns can't raise it twice |
-| `fixes` | suggestion, maker, checker, decision | **check: maker ≠ checker**; one live fix per break |
+| `fixes` | suggestion, maker, checker, decision | **check: maker ≠ checker**; one pending fix per break |
 | `postings` | both legs of each correction | deferred trigger: legs sum to 0 |
 | `audit_log` | every action | trigger blocks update/delete |
 | `outbox` | events waiting for the queue | written in the same transaction as the change |
