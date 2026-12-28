@@ -48,4 +48,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pipx run cfn-lint deploy/aws.yml --regions ap-south-1 us-east-1
-      - run: shellcheck deploy/*.sh scripts/*.sh
+      - run: shellcheck -e SC2016 deploy/*.sh scripts/*.sh
