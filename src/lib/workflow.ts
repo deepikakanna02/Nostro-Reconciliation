@@ -103,7 +103,8 @@ async function matchTogether(db: PoolClient, b: BreakRow, correctionId: number |
   } else {
     if (b.ledger_id) items.push(['L', b.ledger_id]);
     if (b.statement_id) items.push(['S', b.statement_id]);
-    matchId = (await db.query<{ id: number }>("INSERT INTO matches (account_id, rule) VALUES ($1, 'APPROVED_FIX') RETURNING id", [b.account_id])).rows[0]!.id;
+    matchId = items[0]![1]; // the correction, or the ledger entry when nothing was posted
+    await db.query("INSERT INTO matches (id, account_id, rule) VALUES ($1, $2, 'APPROVED_FIX')", [matchId, b.account_id]);
   }
   await db.query('INSERT INTO match_items (side, item_id, match_id) SELECT s, i, $1 FROM unnest($2::text[], $3::bigint[]) AS t(s, i)', [
     matchId, items.map((i) => i[0]), items.map((i) => i[1]),

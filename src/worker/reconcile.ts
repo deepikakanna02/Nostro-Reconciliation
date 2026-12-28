@@ -60,7 +60,7 @@ export async function reconcileAccount(accountId: number): Promise<ReconcileResu
       accountId, firstOpen(byDate(openLedger), ledgerCover.through_date), firstOpen(byDate(openStatement), statementCover.through_date),
     ]);
     await db.query(
-      'INSERT INTO recon_runs (account_id, ledger_rows, statement_rows, matches, breaks, duration_ms) VALUES ($1,$2,$3,$4,$5,$6)',
+      'INSERT INTO recon_runs (account_id, ledger_rows, statement_rows, matches, breaks, duration_ms, finished_at) VALUES ($1,$2,$3,$4,$5,$6,clock_timestamp())',
       [accountId, ledger.length, statement.length, matches.length, breaks.length, Math.round(performance.now() - started)],
     );
     rowsProcessed.inc({ stage: 'reconcile' }, ledger.length + statement.length);
@@ -84,16 +84,13 @@ async function earlierMatches(db: PoolClient, accountId: number, open: Item[]): 
 
 async function saveMatches(db: PoolClient, accountId: number, matches: Match[]): Promise<void> {
   if (matches.length === 0) return;
-  const { rows: ids } = await db.query<{ id: number }>(
-    "SELECT nextval(pg_get_serial_sequence('matches', 'id')) AS id FROM generate_series(1, $1)", [matches.length],
-  );
   const side: string[] = [], item: number[] = [], match: number[] = [];
-  matches.forEach((m, n) => {
-    side.push('L'); item.push(m.ledger.id); match.push(ids[n]!.id);
-    for (const s of m.statement) { side.push('S'); item.push(s.id); match.push(ids[n]!.id); }
-  });
+  for (const m of matches) {
+    side.push('L'); item.push(m.ledger.id); match.push(m.ledger.id);
+    for (const s of m.statement) { side.push('S'); item.push(s.id); match.push(m.ledger.id); }
+  }
   await db.query('INSERT INTO matches (id, account_id, rule) SELECT i, $1, r FROM unnest($2::bigint[], $3::text[]) AS t(i, r)', [
-    accountId, ids.map((r) => r.id), matches.map((m) => m.rule),
+    accountId, matches.map((m) => m.ledger.id), matches.map((m) => m.rule),
   ]);
   await db.query('INSERT INTO match_items (side, item_id, match_id) SELECT * FROM unnest($1::text[], $2::bigint[], $3::bigint[])', [side, item, match]);
 }

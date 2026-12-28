@@ -124,4 +124,13 @@ describe('generated data with planted breaks', () => {
   it('refuses a second match for the same item', async () => {
     await expect(pool.query('INSERT INTO match_items (side, item_id, match_id) SELECT side, item_id, match_id FROM match_items LIMIT 1')).rejects.toThrow(/duplicate key/);
   });
+
+  it('refuses rows whose account, file or match does not exist, and keeps their parents', async () => {
+    const insert = (sql: string) => expect(pool.query(sql)).rejects;
+    await insert("INSERT INTO ledger_entries (account_id, value_date, reference, amount_minor) VALUES (999999, '2026-12-01', 'X', 1)").toThrow(/does not exist/);
+    await insert("INSERT INTO statement_lines (account_id, value_date, reference, amount_minor, file_id) SELECT id, '2026-12-01', 'X', 1, gen_random_uuid() FROM accounts LIMIT 1").toThrow(/does not exist/);
+    await insert("INSERT INTO match_items (side, item_id, match_id) VALUES ('S', 999999999, 999999999)").toThrow(/does not exist/);
+    await insert('DELETE FROM accounts').toThrow(/never deleted/);
+    await insert('DELETE FROM matches').toThrow(/never deleted/);
+  });
 });

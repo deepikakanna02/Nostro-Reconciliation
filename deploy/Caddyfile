@@ -1,0 +1,19 @@
+# Load balancer. With a hostname in SITE_ADDRESS, Caddy also gets and renews the TLS certificate.
+{$SITE_ADDRESS} {
+	encode gzip
+
+	# Metrics are for the internal network only.
+	@internal path /metrics
+	respond @internal 404
+
+	reverse_proxy api-1:4000 api-2:4000 {
+		lb_policy least_conn
+		# A replica that fails its readiness check gets no traffic until it recovers.
+		health_uri /health/ready
+		health_interval 2s
+		health_timeout 2s
+		# A replica that refuses a connection is skipped at once, and the request tries the other one.
+		fail_duration 5s
+		lb_try_duration 3s
+	}
+}

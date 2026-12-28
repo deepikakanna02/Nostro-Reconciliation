@@ -37,12 +37,14 @@ async function buryJob(queue: QueueName, job: Job, err: Error): Promise<void> {
 export interface Runtime { stop(): Promise<void> }
 
 export function startWorker(): Runtime {
+  // If a worker dies, another takes over its job once the lock runs out. Running jobs keep renewing theirs.
+  const recovery = { lockDuration: 15_000, stalledInterval: 5_000, maxStalledCount: 3 };
   const workers = [
     new Worker<IngestJob>('ingest', timed('ingest', async (job) => ({ file: job.data.fileId, rows: await ingestFile(job.data.fileId) })), {
-      connection: queueConnection, concurrency: 1,
+      connection: queueConnection, ...recovery, concurrency: 1,
     }),
     new Worker<ReconcileJob>('reconcile', timed('reconcile', async (job) => ({ account: job.data.accountId, ...(await reconcileAccount(job.data.accountId)) })), {
-      connection: queueConnection, concurrency: config.RECONCILE_CONCURRENCY,
+      connection: queueConnection, ...recovery, concurrency: config.RECONCILE_CONCURRENCY,
     }),
     new Worker('maintenance', timed('maintenance', runMaintenance), { connection: queueConnection }),
   ];

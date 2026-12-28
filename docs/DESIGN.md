@@ -202,7 +202,7 @@ JSON over HTTPS. All routes except login and health need `Authorization: Bearer 
 | `POST /fixes/:id/approve`, `/reject` | approver, not the maker | decide |
 | `GET /stats` | any | cached live counts |
 | `GET /alerts` | any | deadline and dead-letter alerts |
-| `GET /ops/dead-letter`, `POST /ops/dead-letter/:id/retry` | admin | failed jobs |
+| `GET /ops/queues`, `GET /ops/dead-letter`, `POST /ops/dead-letter/:id/retry` | admin | failed jobs |
 | `GET /health/live`, `/health/ready`, `/metrics` | internal | probes, Prometheus |
 
 Errors are `{ "error": { "code", "message" } }`: 400 invalid, 401 no token, 403 wrong role or own proposal, 404, 409 wrong state, 413 too big, 429 slow down.
@@ -227,7 +227,7 @@ Paging uses a cursor (`id < last seen`) and not `OFFSET`, which gets slower on e
 |---|---|
 | Same file uploaded twice, or two uploads at once | unique hash: one row, second caller gets the first file |
 | API dies after saving a file | the outbox row was saved too, so the relay still queues it |
-| Worker dies mid-job | the transaction rolls back; BullMQ hands the job to another worker |
+| Worker dies mid-job | the transaction rolls back; once its lock runs out (15 s), another worker takes the job |
 | Job runs twice | same result: matched items are skipped, breaks are upserted by key |
 | Job keeps failing | 5 tries with exponential backoff, then dead-letter queue and an alert |
 | Bad row in a file | the whole file is rejected with the row number; no partial load, no pointless retry |
@@ -260,4 +260,6 @@ The generator plants known breaks and writes an answer key. The evaluator joins 
 |---|---|---|
 | File hash unique overall | Unique per kind | On a day with no breaks, the ledger and statement files can be identical. A test caught the second one being refused. |
 | Advisory lock per account | `SELECT ... FOR UPDATE` on the account's `coverage` rows | Loading a file already writes those rows, so one lock now covers loading, matching and approving. |
+| Foreign keys on the bulk tables | The same rule checked once per statement by triggers, and parents that can't be deleted | Row-by-row checks took over 80% of load time. Loading became 5.7 times faster. |
+| Match ids from a sequence | The id of the ledger entry being settled | Every match has exactly one, so the sequence was wasted work. |
 | Read every unmatched row on each run | Skip everything before `open_since` | Old months stay closed, so PostgreSQL can skip their partitions. |

@@ -46,6 +46,7 @@ export async function ingestFile(fileId: string): Promise<number> {
       let first = '9999-12-31';
       let through = '';
       let count = 0;
+      let batch = ''; // rows go to PostgreSQL in 64 KB pieces, not one write each
       const toCopy = new Transform({
         writableObjectMode: true,
         transform(row: Row, _enc, cb) {
@@ -64,8 +65,12 @@ export async function ingestFile(fileId: string): Promise<number> {
           touched.add(account.id);
           if (date > through) through = date;
           if (date < first) first = date;
-          cb(null, `${account.id}\t${date}\t${escapeCopy(row.reference!)}\t${amount}\t${fileId}\n`);
+          batch += `${account.id}\t${date}\t${escapeCopy(row.reference!)}\t${amount}\t${fileId}\n`;
+          if (batch.length < 65_536) return cb();
+          cb(null, batch);
+          batch = '';
         },
+        flush(cb) { cb(null, batch); },
       });
 
       const parser = parse({
@@ -90,7 +95,7 @@ export async function ingestFile(fileId: string): Promise<number> {
                                                       open_since = least(coverage.open_since, excluded.open_since)`,
         [ids, file.kind, through, first],
       );
-      await db.query("UPDATE files SET status = 'PARSED', row_count = $2, parsed_at = now() WHERE id = $1", [fileId, count]);
+      await db.query("UPDATE files SET status = 'PARSED', row_count = $2, parsed_at = clock_timestamp() WHERE id = $1", [fileId, count]);
       await audit(db, { actorId: null, action: 'FILE_PARSED', entity: 'file', entityId: fileId, details: { rows: count, accounts: ids.length } });
       await enqueue(db, 'reconcile', ids.map((accountId) => ({ accountId })));
       rowsProcessed.inc({ stage: 'ingest' }, count);
