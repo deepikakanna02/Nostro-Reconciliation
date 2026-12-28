@@ -97,7 +97,7 @@ sequenceDiagram
 | Queue | BullMQ on Redis | Retries, backoff and delayed jobs without a second system to run. Kafka fits better when many consumers must replay the same stream; there is one consumer here. |
 | Getting work onto the queue | Transactional outbox | Writing to the database and then to Redis can lose the job if the process dies between them. The event is saved in the same transaction and relayed after. Delivery is at least once, so jobs must be safe to repeat. |
 | Unit of work | One job per account | Accounts never match against each other, so they run in parallel. Not per *day*: a payment booked Friday and settled Monday would be cut in half. |
-| Same account, two workers | Advisory lock per account, plus a unique constraint on matched items | The lock avoids wasted work. The constraint guarantees safety even if the lock is wrong. |
+| Same account, two workers | Row lock per account (its `coverage` rows), plus a unique constraint on matched items | The lock avoids wasted work. The constraint guarantees safety even if the lock is wrong. |
 | Money | `BIGINT` minor units, `BigInt`/safe integers in code | Floats can't hold 0.10 exactly. JPY has 0 decimals and KWD has 3, so each currency carries its exponent. |
 | Corrections | Append-only double entry | A posted entry is a record of what happened. Triggers block UPDATE and DELETE. |
 | Cache | Cache-aside with a version key | Counters that are incremented drift after a crash. Recomputing from the database and caching can't drift. |
@@ -167,7 +167,7 @@ erDiagram
 |---|---|---|
 | `users` | people and roles | unique email, role check |
 | `accounts` | nostro account, currency, tolerances | unique code |
-| `files` | each upload | **unique SHA-256** |
+| `files` | each upload | **unique (kind, SHA-256)** |
 | `ledger_entries` | our records, partitioned by month of value date | trigger blocks update/delete |
 | `statement_lines` | the bank's lines, partitioned the same way | trigger blocks update/delete |
 | `coverage` | how far each side of an account is loaded | primary key (account, side) |
@@ -255,4 +255,8 @@ The generator plants known breaks and writes an answer key. The evaluator joins 
 
 ## 12. Decisions changed while building
 
-None yet.
+| Was | Now | Why |
+|---|---|---|
+| File hash unique overall | Unique per kind | On a day with no breaks, the ledger and statement files can be identical. A test caught the second one being refused. |
+| Advisory lock per account | `SELECT ... FOR UPDATE` on the account's `coverage` rows | Loading a file already writes those rows, so one lock now covers loading, matching and approving. |
+| Read every unmatched row on each run | Skip everything before `open_since` | Old months stay closed, so PostgreSQL can skip their partitions. |
