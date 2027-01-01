@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { art, calm, TYPE_ORDER, TYPES, useScrub, useSession } from './lib';
 
-const FRAMES = 80;
+const FRAMES = 77;
 const frame = (i: number, tall = false) => `./art/hero${tall ? '-tall' : ''}/${String(tall ? i - (i % 2) : i).padStart(3, '0')}.webp`; // phones get every other frame
 const between = (p: number, a: number, b: number) => Math.max(0, Math.min(1, (p - a) / (b - a)));
 
@@ -27,6 +27,7 @@ function Aisle() {
         if (shown === i - d && !d) return;
         shown = i;
         const s = Math.max(c.width / im.width, c.height / im.height), w = im.width * s, h = im.height * s;
+        g.imageSmoothingQuality = 'high';
         g.drawImage(im, (c.width - w) / 2, (c.height - h) / 2, w, h); return;
       }
     };

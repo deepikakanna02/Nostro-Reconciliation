@@ -14,7 +14,7 @@ export function Overview() {
   const facts: [string, number, string?][] = [['High value', sum('high'), '#breaks'], ['Past deadline', sum('overdue')], ['Awaiting approval', s.awaiting_approval, '#approvals'], ['Closed so far', closed]];
   return (
     <>
-      <Head img="./art/hero/079.webp" title={<>{count(open)} open {open === 1 ? 'break' : 'breaks'}</>}>
+      <Head img="./art/hero/076.webp" title={<>{count(open)} open {open === 1 ? 'break' : 'breaks'}</>}>
         <p>{s.rows_read ? <>{count(s.matches)} matches were made from {count(s.rows_read)} rows. {s.last_run && <>Last run {when(s.last_run)}.</>}</> : <>Nothing has been loaded yet. <a href="#files">Upload a ledger and a statement</a> to begin.</>}</p>
       </Head>
       <Trouble error={error} retry={reload} />
