@@ -10,7 +10,7 @@ function Drop({ kind, title, done }: { kind: 'ledger' | 'statement'; title: stri
   async function take(file?: File) {
     if (!file) return;
     setError(''); setMessage(''); setShare(0);
-    try { const f = await uploadFile(kind, file, setShare); setMessage(f.duplicate ? 'This exact file is already here, so nothing was loaded twice.' : `${file.name} is in. Matching starts as soon as it has loaded.`); done(); }
+    try { const f = await uploadFile(kind, file, setShare); setMessage(f.duplicate ? 'This exact file is already here, so nothing was loaded twice.' : `${file.name} was uploaded. It shows below as soon as it has loaded.`); done(); }
     catch (e) { setError((e as Error).message); }
     setShare(null);
   }

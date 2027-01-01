@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { art, calm, TYPE_ORDER, TYPES, useScrub, useSession } from './lib';
 
 const FRAMES = 80;
-const frame = (i: number) => `./art/hero/${String(i).padStart(3, '0')}.webp`;
+const frame = (i: number, tall = false) => `./art/hero${tall ? '-tall' : ''}/${String(tall ? i - (i % 2) : i).padStart(3, '0')}.webp`; // phones get every other frame
 const between = (p: number, a: number, b: number) => Math.max(0, Math.min(1, (p - a) / (b - a)));
 
 /** Text whose words light up one after another. --p on any parent drives it from 0 to 1. */
@@ -34,11 +34,12 @@ function Aisle() {
     const tick = () => { at += (aim.current - at) * 0.14; draw(Math.round(at * (FRAMES - 1))); raf = requestAnimationFrame(tick); };
     size(); addEventListener('resize', size);
     // Every 8th frame first, so scrolling works early; then fill the gaps.
-    const order = calm() ? [0] : [8, 4, 2, 1].flatMap((step) => Array.from({ length: Math.ceil(FRAMES / step) }, (_, i) => i * step)).filter((v, i, a) => a.indexOf(v) === i);
+    const tall = innerHeight > innerWidth;
+    const order = calm() ? [0] : [8, 4, 2, 1].flatMap((step) => Array.from({ length: Math.ceil(FRAMES / step) }, (_, i) => i * step)).filter((v, i, a) => a.indexOf(v) === i && !(tall && v % 2));
     let next = 0;
     const pull = () => {
       if (stopped || next >= order.length) return;
-      const i = order[next++]!, im = new Image(); im.src = frame(i);
+      const i = order[next++]!, im = new Image(); im.src = frame(i, tall);
       im.decode().then(() => { images[i] = im; shown = -1; if (calm()) draw(0); }, () => {}).finally(pull);
     };
     for (let k = 0; k < 6; k++) pull();
@@ -63,7 +64,8 @@ function Aisle() {
         </header>
         <p className="sub">We check a bank’s own books against its statements, explain every difference, and prove the rest.</p>
         <p className="label ours">Our ledger</p>
-        <p className="label theirs">The bank’s statement<b>This part doesn’t match</b></p>
+        <p className="label theirs">The bank’s statement</p>
+        <p className="tag">Missing from the statement</p>
         <h2 className="inside"><Words to={0.5}>We Don’t Chase Differences.</Words><br /><Words from={0.5}>We Explain Them.</Words></h2>
       </div>
     </section>

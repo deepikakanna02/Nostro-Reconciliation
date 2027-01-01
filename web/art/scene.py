@@ -223,9 +223,10 @@ def hero():
     area((0, yb - 3, 5.6), (0, yb, 1), 1.6, 150, (1, .97, .93), .5); area((2.6, yb - 2.4, 3.6), (1.7, yb, 1.8), .5, 45, (1, .8, .75))
     for s in (-1, 1): area((s * 5.5, yb + 1, 4.4), (s * 1.7, yb + 3, 1.6), 1.4, 150, (.72, .84, 1)); area((s * 5, -2.5, 2.6), (s * 1.7, 1, .7), 1, 60, (.8, .88, 1))
     cam = camera((0, -5, 1.9), (0, 4, 1.2), 34)
+    tall = int(args.size.split('x')[0]) < int(args.size.split('x')[1])  # a wider lens, so both stacks fit on a phone
     def pose(i):
         a = ease(i / (HERO_FRAMES - 1) / .96); at = Vector((0, -5.4 + (yb + 5.4 - 5.6) * a, 1.15 + .15 * a)); cam.location = at
-        cam.rotation_euler = (Vector((0, at.y + 7, 2.15 - .7 * a)) - at).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = 30 + 2 * a
+        cam.rotation_euler = (Vector((0, at.y + 7, 2.15 - .7 * a)) - at).to_track_quat('-Z', 'Y').to_euler(); cam.data.lens = (20 if tall else 30) + 2 * a
     return pose
 
 
