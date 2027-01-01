@@ -189,6 +189,7 @@ JSON over HTTPS. All routes except login and health need `Authorization: Bearer 
 | Method and path | Role | Purpose |
 |---|---|---|
 | `POST /auth/login` | public | get a token |
+| `GET /auth/demo` | public | the demo password, if this is a public demo |
 | `GET /auth/me` | any | who am I |
 | `GET, POST /users` | admin | manage users |
 | `GET /accounts`, `POST /accounts` | any / admin | nostro accounts |
@@ -208,6 +209,14 @@ JSON over HTTPS. All routes except login and health need `Authorization: Bearer 
 Errors are `{ "error": { "code", "message" } }`: 400 invalid, 401 no token, 403 wrong role or own proposal, 404, 409 wrong state, 413 too big, 429 slow down.
 
 Paging uses a cursor (`id < last seen`) and not `OFFSET`, which gets slower on every page.
+
+### Website
+
+React and TypeScript, built by Vite and served by the API itself, so there is one address, one certificate and no cross-origin setup. Its pages live behind a `#`, so they never collide with API paths. The token stays in `sessionStorage` and goes when the tab closes. A content policy blocks scripts from anywhere else.
+
+Every picture is an original 3D scene, built and rendered from code with Blender ([web/art](../web/art)). Red means one thing throughout: something needs a person.
+
+On a public demo, `DEMO_PASSWORD` turns on one-click sign-in as the sample analyst or approver. It is off unless set.
 
 ## 8. Scaling
 

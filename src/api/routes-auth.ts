@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { z } from 'zod';
+import { config } from '../config.js';
 import { audit } from '../lib/audit.js';
 import { pool, withTx } from '../lib/db.js';
 import { AppError } from '../lib/errors.js';
@@ -23,6 +24,8 @@ authRoutes.post('/auth/login', async (req, res) => {
   await audit(pool, { actorId: user.id, action: 'LOGIN', entity: 'user', entityId: user.id });
   res.json({ token: signToken(user), user: { id: user.id, email: user.email, role: user.role } });
 });
+
+authRoutes.get('/auth/demo', (_req, res) => { res.json({ password: config.DEMO_PASSWORD }); });
 
 authRoutes.get('/auth/me', requireAuth, (req, res) => { res.json(req.user); });
 

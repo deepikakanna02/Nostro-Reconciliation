@@ -8,7 +8,7 @@ A bank keeps accounts at other banks (nostro accounts) and must check every day 
 
 ![One break, from detection to closure](docs/demo.gif)
 
-*Recorded from a real run of [`scripts/demo.sh`](scripts/demo.sh) against the API. A web interface is next.*
+*Recorded from a real run of [`scripts/demo.sh`](scripts/demo.sh) against the API.*
 
 ## Measured results
 
@@ -87,12 +87,16 @@ PASSWORD=<SEED_DEMO_PASSWORD> ./scripts/demo.sh
 
 Users: `admin@`, `analyst@` and `approver@nostro.example`. The API is listed in the [design document](docs/DESIGN.md#7-api).
 
+### Website
+
+It is part of the image, so the steps above already serve it at `http://localhost`. To work on it with live reload, run the API and then `cd web && npm ci && npm run dev`.
+
 ### Tests
 
 ```bash
 docker run -d -p 55432:5432 -e POSTGRES_USER=nostro -e POSTGRES_PASSWORD=nostro postgres:16-alpine
 docker run -d -p 56379:6379 redis:7-alpine
-npm test                 # 84 tests against real PostgreSQL and Redis
+npm test                 # 86 tests against real PostgreSQL and Redis
 ./scripts/smoke.sh       # the full stack in containers, scored against the answer key
 ```
 
@@ -120,5 +124,4 @@ One instance is a deliberate choice for a demo: it is cheap and shows the whole 
 
 ## Not built yet
 
-- Web interface
 - camt.053 (the ISO 20022 statement format)

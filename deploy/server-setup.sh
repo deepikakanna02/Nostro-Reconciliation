@@ -20,6 +20,7 @@ POSTGRES_PASSWORD=$(openssl rand -hex 24)
 JWT_SECRET=$(openssl rand -hex 32)
 SEED_ADMIN_PASSWORD=$(openssl rand -hex 16)
 SEED_DEMO_PASSWORD=$2
+DEMO_PASSWORD=$2
 SITE_ADDRESS=${1//./-}.sslip.io
 ENV
 fi

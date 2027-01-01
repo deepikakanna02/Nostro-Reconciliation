@@ -15,6 +15,7 @@ x-app: &app
     RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-300}
     CACHE_ENABLED: ${CACHE_ENABLED:-true}
     RECONCILE_CONCURRENCY: ${RECONCILE_CONCURRENCY:-2}
+    DEMO_PASSWORD: ${DEMO_PASSWORD:-}
     TRUST_PROXY_HOPS: 1
   volumes: [uploads:/data/uploads]
   logging: &logging { driver: json-file, options: { max-size: 10m, max-file: '3' } }

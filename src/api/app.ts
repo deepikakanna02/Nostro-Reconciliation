@@ -13,6 +13,7 @@ import { breakRoutes } from './routes-breaks.js';
 import { fileRoutes } from './routes-files.js';
 import { opsRoutes } from './routes-ops.js';
 import { rateLimit } from './rate-limit.js';
+import { website } from './website.js';
 
 function observe(req: Request, res: Response, next: NextFunction): void {
   const start = process.hrtime.bigint();
@@ -45,6 +46,8 @@ export function buildApp() {
     }
   });
   app.get('/metrics', async (_req, res) => { res.type(registry.contentType).send(await registry.metrics()); });
+
+  app.use(website());
 
   app.use(express.json({ limit: '100kb' }));
   app.post('/auth/login', rateLimit('login', config.LOGIN_LIMIT_PER_MINUTE, (req) => req.ip ?? 'unknown'));

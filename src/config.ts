@@ -18,6 +18,10 @@ const schema = z.object({
   CACHE_ENABLED: z.enum(['true', 'false']).default('true').transform((v) => v === 'true'),
   STATS_TTL_SECONDS: z.coerce.number().default(30),
   RECONCILE_CONCURRENCY: z.coerce.number().default(2),
+  // The built website. Left out when the folder doesn't exist.
+  WEB_DIR: z.string().default('./web/dist'),
+  // Set only on a public demo: it is shown to every visitor so they can sign in as the sample users.
+  DEMO_PASSWORD: z.string().optional().transform((v) => v || null),
   LOG_LEVEL: z.string().default('info'),
 });
 
