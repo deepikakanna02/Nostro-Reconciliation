@@ -10,7 +10,7 @@ docker compose up -d --wait --wait-timeout 120 proxy worker || { docker compose 
 npm run -s generate -- --payments 10000 --out data/smoke
 npm run -s bench -- --url http://localhost:8080 --dir data/smoke --timeout 60
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/metrics)" = 404 ]
-curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+grep -q '<div id="root">' <<<"$(curl -fsS http://localhost:8080/)"
 curl -fsS -o /dev/null http://localhost:8080/art/hero/000.webp
 docker compose run --rm -T -v "$PWD/data/smoke:/answers:ro" worker node dist/cli/score.js --answers /answers/answers.csv --json | tail -1 |
   node -e 'const r = JSON.parse(require("fs").readFileSync(0)); console.log(r.breaks, "false alarms", r.falseAlarms); process.exit(r.breaks.missed || r.falseAlarms ? 1 : 0)'
