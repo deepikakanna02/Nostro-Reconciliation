@@ -163,7 +163,7 @@ export function Landing() {
           <p>All data is made up, and every number comes from one 4-core test machine. <a href="https://github.com/deepikakanna02/Nostro-Reconciliation/blob/main/docs/RESULTS.md">How it was measured</a></p>
         </section>
         <section className="last">
-          <img src={frame(FRAMES - 1)} alt="Two facing stacks of banknotes, equal except for a red part on the bank’s side" />
+          <picture><source media="(orientation: portrait)" srcSet={frame(FRAMES - 1, true)} /><img src={frame(FRAMES - 1)} alt="Two facing stacks of banknotes, equal except for a red part on the bank’s side" /></picture>
           <div><h2>Find the Difference</h2>{enter}</div>
         </section>
       </main>
